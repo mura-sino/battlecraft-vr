@@ -56,3 +56,19 @@
 
 ## 音について
 BGM（昼・夜・バトルドラゴン戦）と効果音は、すべてプログラム（WebAudio）でその場で合成したオリジナルです。外部の音源・楽曲ファイルは使っていません。音量はタイトル画面の「設定」で変えられます。
+
+## Quest単体で遊ぶ（USB接続・ネットに公開しない）
+このゲームは個人用です。インターネットには置かず、PCとQuestをUSBケーブルでつないで遊びます。
+Questのブラウザは「localhost」のページならhttpsでなくてもVRに入れるため、この方法で遊べます。
+
+はじめに1回だけ準備します。
+1. スマホのMeta Horizonアプリで、Questの「開発者モード」をオンにする（Meta開発者アカウントの登録が必要・無料）
+2. Googleの「SDK Platform-Tools（Windows版）」をダウンロードして展開し、platform-tools フォルダをこのフォルダの中に置く
+3. QuestをUSBケーブルでPCにつなぎ、ヘッドセットに出る「USBデバッグを許可」で「許可」を押す（「常に許可」にチェック）
+
+遊ぶとき
+1. QuestをUSBでつなぐ
+2. quest_usb.bat をダブルクリック
+3. Questのブラウザで http://localhost:8080 を開き、「VRでプレイ」を押す
+
+PCでVRを使う別の方法：Quest Link（ケーブルかAir Link）でPCにつなぎ、start.bat で開いたPCのChromeから「VRでプレイ」を押します。
