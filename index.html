@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>バトルクラフトVR</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; }
+  #menu { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%, #3a1f5a 0%, #160d2a 45%, #05060c 100%); color: #fff; }
+  .ember { position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%; background: #ffb040; box-shadow: 0 0 8px #ff7a20; animation: rise linear infinite; opacity: .8; }
+  @keyframes rise { to { transform: translateY(-110vh) translateX(40px); opacity: 0; } }
+  .slash { position: absolute; width: 140vmax; height: 3px; background: linear-gradient(90deg, transparent, #9fe0ff, transparent); opacity: 0; animation: slash 6s ease-in-out infinite; }
+  @keyframes slash { 0%, 80% { opacity: 0; transform: translateX(-30%) rotate(-25deg); } 85% { opacity: .9; } 100% { opacity: 0; transform: translateX(30%) rotate(-25deg); } }
+  .title-wrap { position: relative; text-align: center; width: min(560px, 92vw); }
+  .emblem { width: 150px; height: 150px; filter: drop-shadow(0 0 18px rgba(160,120,255,.6)); animation: float 4s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-8px); } }
+  h1 { margin: 6px 0 2px; font-size: 52px; font-weight: 900; letter-spacing: 3px;
+    background: linear-gradient(180deg, #fff6d0 0%, #ffc040 45%, #ff6a20 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 #3a1020) drop-shadow(0 0 14px rgba(255,120,40,.45)); }
+  h1 small { font-size: 30px; margin-left: 6px; }
+  .sub { color: #c8b8ff; letter-spacing: 6px; margin-bottom: 26px; font-size: 16px; }
+  .menu-btns { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .menu-btns button { width: 300px; font-size: 21px; padding: 13px 0; border-radius: 30px; border: 2px solid rgba(255,255,255,.18); cursor: pointer; font-weight: bold;
+    color: #fff; background: rgba(255,255,255,.07); transition: transform .1s, background .2s; }
+  .menu-btns button:hover:not(:disabled) { transform: scale(1.04); background: rgba(255,255,255,.16); }
+  .menu-btns button:disabled { opacity: .4; cursor: default; }
+  #startBtn { background: linear-gradient(90deg, #ff7a20, #ffb040); border-color: transparent; color: #2a1000; }
+  #vrBtn { background: linear-gradient(90deg, #6a40d0, #9a70ff); border-color: transparent; }
+  .foot { margin-top: 18px; font-size: 12px; color: #8a80aa; }
+  .panel { display: none; position: absolute; inset: 0; background: rgba(5,6,12,.75); align-items: center; justify-content: center; z-index: 2; }
+  .panel .box { background: #1c1430; border: 1px solid #4a3a7a; border-radius: 18px; padding: 22px 28px; width: min(760px, 92vw); max-height: 86vh; overflow: auto; }
+  .panel h2 { margin: 0 0 12px; color: #ffc040; }
+  .panel .close { float: right; background: #c33; color: #fff; border: 0; border-radius: 10px; padding: 8px 16px; font-size: 16px; cursor: pointer; font-weight: bold; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 17px; gap: 16px; }
+  .row input[type=range] { width: 220px; } .row select { font-size: 16px; padding: 4px 8px; }
+  .row .val { width: 48px; text-align: right; color: #ffc040; }
+  details { margin-top: 12px; background: rgba(255,255,255,.05); padding: 10px 14px; border-radius: 10px; }
+  summary { cursor: pointer; font-weight: bold; font-size: 18px; }
+  table { border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+  td { padding: 3px 10px 3px 0; vertical-align: top; } td:first-child { color: #ffc040; white-space: nowrap; }
+  #hud { display: none; position: fixed; inset: 0; pointer-events: none; color: #fff; text-shadow: 1px 1px 2px #000; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px; }
+  #cross:before, #cross:after { content: ''; position: absolute; background: #fff; }
+  #cross:before { left: 8px; top: 0; width: 2px; height: 18px; } #cross:after { top: 8px; left: 0; height: 2px; width: 18px; }
+  #stat { position: absolute; left: 12px; top: 10px; font-size: 20px; font-weight: bold; }
+  #bars { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: 600px; height: 114px; image-rendering: pixelated; }
+  #equip { position: absolute; left: 12px; bottom: 140px; font-size: 16px; background: rgba(0,0,0,.4); padding: 6px 10px; border-radius: 8px; }
+  #skillset { position: absolute; left: 12px; bottom: 180px; font-size: 16px; color: #9fe0ff; background: rgba(0,0,0,.4); padding: 4px 10px; border-radius: 8px; }
+  #toast { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); font-size: 22px; white-space: pre; text-align: center; color: #ffd860; }
+  #hurt { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(255,0,0,.25) 70%, rgba(200,0,0,.85) 100%); opacity: 0; }
+  #pauseHint { display: none; position: absolute; left: 50%; top: 40%; transform: translateX(-50%); background: rgba(0,0,0,.6); padding: 14px 20px; border-radius: 10px; font-size: 20px; }
+  #bossbar { display: none; position: absolute; left: 50%; top: 12px; transform: translateX(-50%); width: 480px; text-align: center; font-weight: bold; color: #e0c8ff; }
+  #bossbar .bg { height: 12px; background: #20102e; border: 2px solid #000; margin-top: 4px; }
+  #bossbar .fg { height: 100%; background: linear-gradient(#c070ff, #7a30c0); width: 100%; }
+  #keys { position: absolute; right: 12px; top: 54px; font-size: 13px; text-align: right; opacity: .8; }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+</head>
+<body>
+<div id="menu">
+  <div class="slash" style="top:30%"></div><div class="slash" style="top:62%;animation-delay:3s"></div>
+  <div class="title-wrap">
+    <svg class="emblem" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a50e0"/><stop offset="1" stop-color="#2a1a5a"/></linearGradient></defs>
+      <path d="M50 8 L84 20 L80 58 Q74 80 50 94 Q26 80 20 58 L16 20 Z" fill="url(#sh)" stroke="#ffc040" stroke-width="3"/>
+      <g stroke-linecap="square">
+        <line x1="28" y1="72" x2="70" y2="26" stroke="#e8eef8" stroke-width="6"/><line x1="72" y1="72" x2="30" y2="26" stroke="#e8eef8" stroke-width="6"/>
+        <line x1="30" y1="62" x2="40" y2="72" stroke="#ffc040" stroke-width="5"/><line x1="70" y1="62" x2="60" y2="72" stroke="#ffc040" stroke-width="5"/>
+        <rect x="22" y="72" width="8" height="8" fill="#8a5a2a"/><rect x="70" y="72" width="8" height="8" fill="#8a5a2a"/>
+      </g>
+      <rect x="45" y="40" width="10" height="10" fill="#9fe0ff" transform="rotate(45 50 45)"/>
+    </svg>
+    <h1>バトルクラフト<small>VR</small></h1>
+    <div class="sub">腕を振れ。斬れ。生きのびろ。</div>
+    <div class="menu-btns">
+      <button id="startBtn">ゲームスタート</button>
+      <button id="vrBtn" disabled>VRでプレイ</button>
+      <button id="newBtn">はじめから</button>
+      <button id="settingsBtn">設定</button>
+      <button id="helpBtn">あそびかた</button>
+    </div>
+    <div class="foot">シングルプレイ ・ セーブは自動（このブラウザに保存）</div>
+  </div>
+  <div class="panel" id="settingsPanel"><div class="box">
+    <button class="close" data-close>とじる</button><h2>設定</h2>
+    <div class="row"><span>全体の音量</span><span><input type="range" id="setVolume" min="0" max="100"> <span class="val" id="setVolumeV"></span></span></div>
+    <div class="row"><span>BGMの音量</span><span><input type="range" id="setBgm" min="0" max="100"> <span class="val" id="setBgmV"></span></span></div>
+    <div class="row"><span>マウス感度（PC）</span><span><input type="range" id="setMouse" min="30" max="250"> <span class="val" id="setMouseV"></span></span></div>
+    <div class="row"><span>振りの感度（弱く振っても当たる）</span><select id="setSwing"><option value="2.2">ひくい</option><option value="1.6">ふつう</option><option value="1.2">たかい</option></select></div>
+    <div class="row"><span>右スティック上下で視点を動かす（VR）</span><select id="setPitch"><option value="1">する</option><option value="0">しない（酔いにくい）</option></select></div>
+    <div class="row"><span>ダッシュの加速エフェクト</span><select id="setDashFx"><option value="1">あり</option><option value="0">なし</option></select></div>
+  </div></div>
+  <div class="panel" id="helpPanel"><div class="box">
+    <button class="close" data-close>とじる</button><h2>あそびかた</h2>
+    <details open>
+      <summary>VRの操作</summary>
+      <table>
+        <tr><td>左スティック</td><td>移動（前後左右・ななめ）。1秒倒し続けるとダッシュ（止まるまで続く）</td></tr>
+        <tr><td>右スティック</td><td>左右＝向きを変える／上下＝視点を上下（押しこむとリセット）</td></tr>
+        <tr><td>Aボタン</td><td>ジャンプ（水中では浮く）</td></tr>
+        <tr><td>矢を打ち払う</td><td>飛んでくる矢を剣などで払うと、撃ってきたスケルトンへ打ち返す。盾で受けても防げる</td></tr>
+        <tr><td>腕をふる</td><td>持っている道具でブロックやモブを叩く。速くふるほど強い</td></tr>
+        <tr><td>腰・背中でグリップ</td><td>左腰・右腰・背中のスロットと、手に持つ物を入れ替え（3つまでセット）</td></tr>
+        <tr><td>お腹のバッグでトリガー</td><td>バッグを開く（クラフト・持ち物の入れ替え）。Xボタンでも開く</td></tr>
+        <tr><td>トリガー</td><td>使う：ブロックを置く・クワで耕す・種をまく・エサをあげる・ハサミで毛を刈る・釣りざおを投げる/引く・作業台を開く</td></tr>
+        <tr><td>食べ物を口元でトリガー</td><td>食べる</td></tr>
+        <tr><td>修練場</td><td>スタート地点のそばの石碑でトリガー → ワザを覚えてセット（最大3つ）。セットしたワザは決まった腕の動きで発動</td></tr>
+        <tr><td>Yボタン</td><td>セーブ（20秒ごとに自動セーブもします）</td></tr>
+        <tr><td>バッグ画面</td><td>トリガー＝つかむ/置く、グリップ＝半分つかむ/1個置く。右側のレシピを押すとすぐ作れる</td></tr>
+      </table>
+    </details>
+    <details>
+      <summary>PCの操作（確認用）</summary>
+      <table>
+        <tr><td>WASD / マウス</td><td>移動 / 視点（1秒歩き続けるとダッシュ、スペースでジャンプ）</td></tr>
+        <tr><td>左ボタンを押したままマウスを振る</td><td>右手の道具を振る。道具が当たったブロック・モブにダメージ（速く振るほど強い。腕が届く近さまで寄ろう）</td></tr>
+        <tr><td>右クリック / Q</td><td>右手で使う / 左手で使う</td></tr>
+        <tr><td>E</td><td>バッグを開く・閉じる</td></tr>
+        <tr><td>1 / 2 / 3</td><td>右手と 左腰 / 右腰 / 背中 を入れ替え</td></tr>
+        <tr><td>F</td><td>左右の手の持ち物を入れ替え</td></tr>
+        <tr><td>P / M</td><td>セーブ / メニューへ戻る</td></tr>
+      </table>
+    </details>
+    <details>
+      <summary>あそびかたのヒント</summary>
+      <table>
+        <tr><td>はじめに</td><td>木を素手で叩いて原木を集め、バッグのレシピで木材→作業台を作ろう</td></tr>
+        <tr><td>道具</td><td>作業台の近くでツルハシ・オノ・剣・シャベル・クワが作れる。石を掘るにはツルハシが必要</td></tr>
+        <tr><td>畑</td><td>草を叩くと小麦の種が出る。クワで土を耕して種をまくと育つ。小麦3つでパン</td></tr>
+        <tr><td>動物</td><td>小麦を持つとブタ・うし・ひつじがついてくる。2頭にあげると子どもが生まれる。ハサミでひつじの毛を刈れる</td></tr>
+        <tr><td>犬</td><td>骨をあげるとなかまになり、敵と戦ってくれる（骨はスケルトンが落とす）</td></tr>
+        <tr><td>釣り</td><td>羊毛→糸、棒と糸で釣りざお。水に投げて、ウキが沈んだらもう一度トリガー</td></tr>
+        <tr><td>夜</td><td>ゾンビとスケルトンが出る。盾を持って敵の方を向くとダメージを減らせる</td></tr>
+      </table>
+    </details>
+  </div></div>
+</div>
+<div id="hud">
+  <div id="cross"></div><div id="stat"></div><canvas id="bars" width="400" height="76"></canvas><div id="equip"></div><div id="skillset"></div><div id="toast"></div><div id="hurt"></div>
+  <div id="bossbar"><div id="bossname">バトルドラゴン</div><div class="bg"><div class="fg" id="bossfg"></div></div></div>
+  <div id="pauseHint">クリックで再開（Mでメニュー）</div>
+  <div id="keys">E:バッグ　左ボタン押したままマウス:振る　右クリック:使う　1/2/3:腰・背中</div>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
