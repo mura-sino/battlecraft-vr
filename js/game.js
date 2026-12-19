@@ -538,7 +538,7 @@ export class Game {
       if (this.hunger <= 0 && this.hp > 1) this.damagePlayer(1);
     }
 
-    // 畑と作物（マイクラ準拠：水の近くで湿る、乾いた畑は土に戻る、湿っていると早く育つ）
+    // 畑と作物（水の近くで湿る、乾いた畑は土に戻る、湿っていると早く育つ）
     this.cropTimer += dt;
     if (this.cropTimer > 5) {
       this.cropTimer = 0;
