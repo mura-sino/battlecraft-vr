@@ -21,6 +21,7 @@ import { sfx, setMusic } from './sound.js';
 const SAVE_KEY = 'battlecraft-save-v1';
 const DAY_LEN = 720; // 1日 = 12分
 const ORE_XP = { coal_ore: 1, iron_ore: 2, diamond_ore: 6, obsidian: 3 };
+export const SWING_DISP = 0.2; // 0.15秒で先端が20cm以上動いたら「振った」
 export const WALK_SPEED = 4.3, DASH_SPEED = 7.5, DASH_DELAY = 1.0;
 export const SWING_MIN = 1.6; // これより速く振ると攻撃になる(m/秒)
 
@@ -64,7 +65,8 @@ export class Game {
     this.highlight.visible = false; this.scene.add(this.highlight);
     this.toasts = [];
     this.vr = false;
-    this.player = { pos: this.rig.position, vel: new THREE.Vector3(), hw: 0.3, h: 1.7, onGround: false, inWater: false };
+    this.player = { pos: this.rig.position, vel: new THREE.Vector3(), hw: 0.3, h: 1.7, onGround: false, inWater: false, autoStep: false };
+    this.worldScale = 1;
   }
 
   // ---- 開始・セーブ ----
@@ -144,7 +146,9 @@ export class Game {
     this.haptic('left', 0.6, 120); this.haptic('right', 0.6, 120);
     if (fromPos) {
       const k = this.rig.position.clone().sub(fromPos); k.y = 0; k.normalize();
-      this.player.vel.x = k.x * knock; this.player.vel.z = k.z * knock; this.player.vel.y = 4.5;
+      // VRでは視点が強く振られると酔うので、ノックバックは弱く・浮かせない
+      const kk = this.vr ? 0.35 : 1;
+      this.player.vel.x = k.x * knock * kk; this.player.vel.z = k.z * knock * kk; if (!this.vr) this.player.vel.y = 4.5;
       this.knockT = 0.35;
     }
     if (this.hp <= 0) this.die();
@@ -305,10 +309,11 @@ export class Game {
     const thr = this.settings?.swingMin ?? SWING_MIN;
     // 素振りの効果音（振り始めに1回）
     const sw = hand.swingSnd || (hand.swingSnd = { on: false, cd: 0 }); sw.cd -= dt;
-    if (!this.dead && !this.panel && hand.speed > thr * 1.15 && !sw.on && sw.cd <= 0) {
+    const big = hand.swingDisp > SWING_DISP; // ちゃんと腕を振ったか（小刻み・触れただけはダメ）
+    if (!this.dead && !this.panel && big && hand.speed > thr * 1.15 && !sw.on && sw.cd <= 0) {
       sw.on = true; sw.cd = 0.28; sfx.swing(toolOf(this.inv.hands[side]).type, hand.speed);
     } else if (hand.speed < thr * 0.7) sw.on = false;
-    if (this.dead || this.panel || hand.speed < thr) return false;
+    if (this.dead || this.panel || hand.speed < thr || !big) return false;
     const factor = THREE.MathUtils.clamp(hand.speed / 3.5, 0.6, 1.6);
     const dir = hand.vel.clone().normalize();
     const pt = new THREE.Vector3();
@@ -360,10 +365,10 @@ export class Game {
   useAction(side, origin, dir, opts = {}) {
     if (this.dead) return;
     const stack = this.inv.hands[side], it = stack && ITEMS[stack.id];
-    const reach = this.vr ? 3 : 5;
+    const reach = this.vr ? 3 * this.worldScale : 5;
     if (it?.use === 'bucket' || it?.use === 'water') {
       // バケツ：水をくむ／水を置く（畑の水やり用）
-      const o = origin, dd = dir, reach2 = this.vr ? 3 : 5;
+      const o = origin, dd = dir, reach2 = this.vr ? 3 * this.worldScale : 5;
       for (let t = 0.3; t < reach2; t += 0.2) {
         const px = Math.floor(o.x + dd.x * t), py = Math.floor(o.y + dd.y * t), pz = Math.floor(o.z + dd.z * t);
         const id = this.world.getBlock(px, py, pz);
@@ -388,7 +393,7 @@ export class Game {
     if (it?.tool?.type === 'rod') { this.fishing.use(side, opts.tipPos || origin, dir); this.wearTool(side); return; }
     // VRは口元に近づけたら食べる
     if (it?.food && opts.nearMouth && this.eat(side)) return;
-    const mhit = (opts.handPos && this.mobs.findAt(opts.handPos, 0.35)) || this.mobs.raycast(origin, dir, reach)?.mob;
+    const mhit = (opts.handPos && this.mobs.findAt(opts.handPos, 0.35 * this.worldScale)) || this.mobs.raycast(origin, dir, reach)?.mob;
     if (mhit && this.mobs.use(mhit, stack, side)) return;
     const hit = this.world.raycast(origin, dir, reach);
     if (hit) {
@@ -429,10 +434,24 @@ export class Game {
     }
     if (it?.food) this.eat(side);
   }
+  // バッグ画面で手に取ったブロックを、画面の外（世界）をさして直接置く
+  placeFromCursor(origin, dir) {
+    const st = this.ui.cursor, it = st && ITEMS[st.id];
+    if (!it || it.kind !== 'block') return false;
+    const hit = this.world.raycast(origin, dir, this.vr ? 4 * this.worldScale : 6);
+    if (!hit) return false;
+    const tb = BLOCKS[hit.id];
+    const [px, py, pz] = tb.cross ? [hit.x, hit.y, hit.z] : [hit.x + hit.n[0], hit.y + hit.n[1], hit.z + hit.n[2]];
+    const cur = BLOCKS[this.world.getBlock(px, py, pz)];
+    if ((cur.id !== B.AIR && !cur.liquid && !cur.cross) || this.blockedByBody(px, py, pz)) return false;
+    this.world.setBlock(px, py, pz, it.block); sfx.place();
+    if (--st.count <= 0) this.ui.cursor = null;
+    this.ui.draw(); return true;
+  }
   blockedByBody(x, y, z) {
     const p = this.rig.position, c = this.vr ? this.playerHeadPos() : p;
     const inter = (bx, by, bz, hw, h) => x + 1 > bx - hw && x < bx + hw && z + 1 > bz - hw && z < bz + hw && y + 1 > by && y < by + h;
-    if (inter(c.x, p.y, c.z, 0.3, 1.7)) return true;
+    if (inter(c.x, p.y, c.z, 0.3, this.player.h)) return true;
     return this.mobs.list.some(m => inter(m.pos.x, m.pos.y, m.pos.z, m.hw, m.h));
   }
 
@@ -482,8 +501,14 @@ export class Game {
   // 移動入力が1秒続いたらダッシュ。止まるまで続く。戻り値=移動速度
   moveSpeed(moving, dt) {
     if (moving && !this.dead && !this.panel) this.moveTime += dt; else this.moveTime = 0;
-    this.dashing = this.moveTime >= DASH_DELAY;
+    this.dashing = this.moveTime >= DASH_DELAY && !(this.vr && !this.settings?.vrDash);
     return this.dashing ? DASH_SPEED : WALK_SPEED;
+  }
+  jump() { const P = this.player; if (P.onGround || P.vel.y === 0) P.vel.y = 8.2; else if (P.inWater) P.vel.y = 3; }
+  // VRでの世界の大きさ：体(リグ)を s 倍にすると世界が 1/s に見える
+  setWorldScale(s) {
+    this.worldScale = s; this.rig.scale.setScalar(s);
+    this.player.h = s > 1 ? 1.8 * s : 1.7;
   }
   toast(msg) { this.toasts.push({ msg, t: 3 }); this.onToast?.(msg); }
 
@@ -506,7 +531,9 @@ export class Game {
     if (this.dead) { if ((this.deadTimer -= dt) <= 0) this.respawn(); }
     // 物理（チャンクが読み込まれるまでは待つ）
     if (this.world.getChunk(Math.floor(p.x / CS), Math.floor(p.z / CS))?.mesh) {
-      const { landedSpeed } = moveBody(this.world, this.player, dt);
+      const { landedSpeed, canStep } = moveBody(this.world, this.player, dt);
+      // オートジャンプ：1段の段差に歩いてぶつかったら自動でジャンプ（設定でOFFにできる）
+      if (canStep && this.settings?.autoJump !== false && !this.dead && this.player.vel.y <= 0) this.jump();
       if (landedSpeed > 5) this.trample();
       if (landedSpeed > 12 && !this.player.inWater) {
         const fall = landedSpeed * landedSpeed / 52;

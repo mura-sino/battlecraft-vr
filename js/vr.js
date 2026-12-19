@@ -86,10 +86,20 @@ export class VRControls {
     hx.fillStyle = hg; hx.fillRect(0, 0, 128, 128);
     this.hurtSphere = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
     this.hurtSphere.position.z = -0.25; this.hurtSphere.renderOrder = 2000; game.camera.add(this.hurtSphere);
+    // 酔い対策：移動・回転中だけ視界のまわりを暗くする（トンネル効果）
+    const vc = document.createElement('canvas'); vc.width = vc.height = 256;
+    const vx = vc.getContext('2d'), vg = vx.createRadialGradient(128, 128, 30, 128, 128, 128);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.45, 'rgba(0,0,0,0)'); vg.addColorStop(0.75, 'rgba(0,0,0,0.85)'); vg.addColorStop(1, 'rgba(0,0,0,1)');
+    vx.fillStyle = vg; vx.fillRect(0, 0, 256, 256);
+    this.vignette = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(vc), transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+    this.vignette.position.z = -0.24; this.vignette.renderOrder = 1999; game.camera.add(this.vignette);
+    this.blinkMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+    this.blinkMesh.position.z = -0.2; this.blinkMesh.renderOrder = 2001; game.camera.add(this.blinkMesh);
+    this.vigLevel = 0; this.blink = 0; this.turning = false;
   }
 
   bodyPos(k, head, yaw) {
-    const [x, y, z] = BODY[k].off, c = Math.cos(yaw), s = Math.sin(yaw);
+    const sc = this.game.worldScale, [x, y, z] = BODY[k].off.map(v => v * sc), c = Math.cos(yaw), s = Math.sin(yaw);
     return new THREE.Vector3(head.x + x * c + z * s, head.y + y, head.z - x * s + z * c);
   }
   pressed(side, i, gp) {
@@ -109,14 +119,12 @@ export class VRControls {
   update(dt) {
     const g = this.game, inv = g.inv, P = g.player;
     const head = g.playerHeadPos(), yaw = g.headYaw();
-    const rigDelta = g.rig.position.clone().sub(this.prevRig);
-    this.prevRig.copy(g.rig.position);
     this.body.visible = true;
     // 体のパーツ位置
     for (const k of Object.keys(BODY)) {
       const mk = this.markers[k];
-      mk.group.position.copy(this.bodyPos(k, head, yaw)); mk.group.rotation.set(0, yaw, 0);
-      const near = ['left', 'right'].some(s => g.hands[s].worldPos().distanceTo(mk.group.position) < BODY[k].r);
+      mk.group.position.copy(this.bodyPos(k, head, yaw)); mk.group.rotation.set(0, yaw, 0); mk.group.scale.setScalar(g.worldScale);
+      const near = ['left', 'right'].some(s => g.hands[s].worldPos().distanceTo(mk.group.position) < BODY[k].r * g.worldScale);
       if (k !== 'bag') {
         mk.mesh.material.opacity = near ? 1 : 0.45;
         const hi = this.holsterItems[k], id = inv.equip[k]?.id ?? null;
@@ -143,13 +151,11 @@ export class VRControls {
           const after = g.playerHeadPos();
           g.rig.position.x += before.x - after.x; g.rig.position.z += before.z - after.z;
         };
-        if (turn === 'smooth') { if (Math.abs(ax) > DEAD) rotate(ax * TURN_SPEED * dt); }
-        else if (!this.snapLatch && Math.abs(ax) > 0.6) { this.snapLatch = true; rotate(Math.sign(ax) * THREE.MathUtils.degToRad(+turn)); }
+        if (turn === 'smooth') { if (Math.abs(ax) > DEAD) { rotate(ax * TURN_SPEED * dt); this.turning = true; } }
+        else if (!this.snapLatch && Math.abs(ax) > 0.6) { this.snapLatch = true; rotate(Math.sign(ax) * THREE.MathUtils.degToRad(+turn)); this.blink = 0.12; }
         else if (Math.abs(ax) < 0.3) this.snapLatch = false;
         g.pitch.rotation.x = 0;
-        if (gp.buttons[4]?.pressed) { // Aボタン：ジャンプ / 水中で浮く
-          if (P.onGround) P.vel.y = 8.2; else if (P.inWater) P.vel.y = 3;
-        }
+        if (gp.buttons[4]?.pressed && (P.onGround || P.inWater)) g.jump(); // Aボタン：ジャンプ / 水中で浮く
       }
       if (side === 'left') {
         if (this.pressed(side, 4, gp)) g.toggleInventory(); // Xボタン：バッグ
@@ -157,20 +163,24 @@ export class VRControls {
       }
 
       const trig = this.pressed(side, 0, gp), grip = this.pressed(side, 1, gp);
-      hand.updatePoints(inv.hands[side], dt, rigDelta);
+      hand.updatePoints(inv.hands[side], dt, g.rig);
       if (g.panel) {
         const h = this.uiHit(side);
         if (side === 'right' || !this.uiHit('right')) g.panel.pointer(h?.x ?? null, h?.y);
         if (h && (trig || grip)) g.panel.click(h.x, h.y, grip && !trig);
+        else if (!h && trig && g.panel === g.ui && g.ui.cursor) {
+          const o = new THREE.Vector3(), q = new THREE.Quaternion(); this.rays[side].obj.getWorldPosition(o); this.rays[side].obj.getWorldQuaternion(q);
+          g.placeFromCursor(o, new THREE.Vector3(0, 0, -1).applyQuaternion(q));
+        }
         continue;
       }
       if (g.dead) continue;
       const hp = hand.worldPos();
       if (trig) {
-        if (hp.distanceTo(this.markers.bag.group.position) < BODY.bag.r) { g.toggleInventory(true); sfx.click(); }
+        if (hp.distanceTo(this.markers.bag.group.position) < BODY.bag.r * g.worldScale) { g.toggleInventory(true); sfx.click(); }
         else {
           const o = hand.holder.getWorldPosition(new THREE.Vector3());
-          g.useAction(side, o, hand.pointDir(), { handPos: hand.cur[1], nearMouth: hp.distanceTo(head) < 0.3, tipPos: hand.tipWorld() });
+          g.useAction(side, o, hand.pointDir(), { handPos: hand.cur[1], nearMouth: hp.distanceTo(head) < 0.3 * g.worldScale, tipPos: hand.tipWorld() });
         }
       }
       if (grip) {
@@ -178,7 +188,7 @@ export class VRControls {
         let best = null, bd = Infinity;
         for (const k of EQUIP_SLOTS) {
           const d = hp.distanceTo(this.markers[k].group.position);
-          if (d < BODY[k].r && d < bd) { bd = d; best = k; }
+          if (d < BODY[k].r * g.worldScale && d < bd) { bd = d; best = k; }
         }
         if (best) { inv.swapEquip(best, side); sfx.click(); g.haptic(side, 0.4, 40); }
       }
@@ -203,6 +213,16 @@ export class VRControls {
       if (hit) { g.highlight.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5); g.highlight.visible = true; }
     }
     this.hurtSphere.material.opacity = Math.min(1, (g.hurtFlash || 0) * 2.5);
+    // ビネット：歩き・回転・落下中に強める
+    const vs = g.settings?.vignette ?? 0.7;
+    const hv = Math.hypot(P.vel.x, P.vel.z);
+    const want = vs > 0 && (hv > 0.8 || this.turning || Math.abs(P.vel.y) > 3) ? vs : 0;
+    this.vigLevel += (want - this.vigLevel) * Math.min(1, dt * (want > this.vigLevel ? 8 : 4));
+    this.vignette.material.opacity = this.vigLevel; this.vignette.visible = this.vigLevel > 0.01;
+    this.turning = false;
+    // スナップ回転の瞬間だけ一瞬暗くする
+    this.blink = Math.max(0, this.blink - dt);
+    this.blinkMesh.material.opacity = g.settings?.turnBlink === false ? 0 : Math.min(1, this.blink / 0.12) * 0.9; this.blinkMesh.visible = this.blinkMesh.material.opacity > 0.01;
     this.bars.visible = true;
     this.barTimer = (this.barTimer || 0) - dt;
     if (this.barTimer <= 0) {

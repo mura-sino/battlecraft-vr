@@ -19,7 +19,7 @@ export function moveBody(world, body, dt) {
 
   const wasGround = body.onGround;
   body.onGround = false;
-  let hitWall = false, landedSpeed = 0;
+  let hitWall = false, landedSpeed = 0, canStep = false;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) * dt / 0.2));
   for (let s = 0; s < steps; s++) {
     for (const ax of ['x', 'z', 'y']) {
@@ -28,8 +28,10 @@ export function moveBody(world, body, dt) {
       p[ax] += dd;
       if (!collides(world, p.x, p.y, p.z, body.hw, body.h)) continue;
       if (ax !== 'y') {
-        // 1ブロックの段差は自動で登る
-        if ((wasGround || body.inWater) && !collides(world, p.x, p.y + 1.01, p.z, body.hw, body.h)) { p.y += 1.01; continue; }
+        // 1ブロックの段差：モブと水中は自動で登る。プレイヤーは登れることだけ知らせる（ジャンプで登る）
+        const free = !collides(world, p.x, p.y + 1.01, p.z, body.hw, body.h);
+        if (free && ((body.autoStep !== false && wasGround) || body.inWater)) { p.y += 1.01; continue; }
+        if (free && wasGround) canStep = true;
         p[ax] -= dd; v[ax] = 0; hitWall = true;
       } else {
         p.y -= dd;
@@ -42,5 +44,5 @@ export function moveBody(world, body, dt) {
       }
     }
   }
-  return { hitWall, landedSpeed };
+  return { hitWall, landedSpeed, canStep };
 }

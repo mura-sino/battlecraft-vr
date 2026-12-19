@@ -22,6 +22,7 @@ export class Hand {
     this.cur = this.fracs.map(() => new THREE.Vector3());
     this.hitCd = new Map(); // 対象ごとの再ヒット待ち
     this.speed = 0; this.cooldown = 0; this.hasPrev = false;
+    this.hist = []; this.clock = 0; this.swingDisp = 0; this.localPrev = new THREE.Vector3();
     this.swing = 0; // PC用の振りアニメ
   }
   setItem(stack) {
@@ -33,7 +34,8 @@ export class Hand {
     if (this.model) this.holder.add(this.model);
   }
   // 当たり判定点（道具の中ほどと先端）をワールド座標で更新し、先端の速さを計算
-  updatePoints(stack, dt, rigDelta = null) {
+  // ref：体(リグ)。リグ基準の座標で測るので、歩き・旋回・世界の大きさの影響を受けない（単位は実際のメートル）
+  updatePoints(stack, dt, ref) {
     const L = toolOf(stack).length;
     this.root.updateWorldMatrix(true, true);
     for (let i = 0; i < this.cur.length; i++) {
@@ -41,12 +43,17 @@ export class Hand {
       this.holder.localToWorld(this.cur[i].set(0, 0, -L * this.fracs[i]));
     }
     if (!this.hasPrev) for (let i = 0; i < this.cur.length; i++) this.prev[i].copy(this.cur[i]);
-    // 歩き・旋回で動いた分は差し引いて「腕の振り」だけの速さにする
     const tip = this.cur.length - 1;
-    const d = this.cur[tip].clone().sub(this.prev[tip]);
-    if (rigDelta) d.sub(rigDelta);
-    this.vel = d.divideScalar(Math.max(dt, 1e-4));
-    this.speed = this.hasPrev && dt > 0 ? this.vel.length() : 0;
+    const local = ref.worldToLocal(this.cur[tip].clone());
+    const d = this.hasPrev ? local.clone().sub(this.localPrev) : new THREE.Vector3();
+    this.localPrev.copy(local);
+    this.speed = this.hasPrev && dt > 0 ? d.length() / dt : 0;
+    const q = new THREE.Quaternion(); ref.getWorldQuaternion(q);
+    this.vel = d.applyQuaternion(q).divideScalar(Math.max(dt, 1e-4)); // 向きはワールド、大きさは実際のm/s
+    // 直近0.15秒で先端がどれだけ動いたか（小刻みに揺らしただけでは小さい）
+    this.clock += dt; this.hist.push({ t: this.clock, p: local });
+    while (this.hist.length > 2 && this.hist[0].t < this.clock - 0.15) this.hist.shift();
+    this.swingDisp = this.hist[0].p.distanceTo(local);
     this.hasPrev = true;
   }
   tipWorld(out = new THREE.Vector3()) {

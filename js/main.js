@@ -46,18 +46,21 @@ refreshStart();
 
 // ---- 設定（このブラウザに保存） ----
 const SET_KEY = 'battlecraft-settings';
-const settings = Object.assign({ volume: 80, bgm: 60, mouse: 100, swing: 1.6, turn: '45', dashFx: 1 }, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
+const settings = Object.assign({ volume: 80, bgm: 60, mouse: 100, swing: 1.6, turn: '45', dashFx: 1, vrScale: 2, autoJump: 1, vignette: 0.7, vrDash: 0 }, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
 function applySettings() {
   setVolume(settings.volume / 100); setMusicVolume(settings.bgm / 100);
   $('setBgm').value = settings.bgm; $('setBgmV').textContent = settings.bgm;
   desk.sens = settings.mouse / 100;
-  game.settings = { swingMin: +settings.swing, turn: settings.turn === 'smooth' ? 'smooth' : +settings.turn, dashFx: !!+settings.dashFx };
+  game.settings = { swingMin: +settings.swing, turn: settings.turn === 'smooth' ? 'smooth' : +settings.turn, dashFx: !!+settings.dashFx,
+    vrScale: +settings.vrScale, autoJump: !!+settings.autoJump, vignette: +settings.vignette, vrDash: !!+settings.vrDash };
+  if (game.vr) game.setWorldScale(+settings.vrScale);
   $('setVolume').value = settings.volume; $('setVolumeV').textContent = settings.volume;
   $('setMouse').value = settings.mouse; $('setMouseV').textContent = (settings.mouse / 100).toFixed(1);
   $('setSwing').value = String(settings.swing); $('setTurn').value = String(settings.turn); $('setDashFx').value = String(settings.dashFx);
+  for (const [id, key] of [['setScale', 'vrScale'], ['setAutoJump', 'autoJump'], ['setVignette', 'vignette'], ['setVrDash', 'vrDash']]) $(id).value = String(settings[key]);
   localStorage.setItem(SET_KEY, JSON.stringify(settings));
 }
-for (const [id, key] of [['setVolume', 'volume'], ['setBgm', 'bgm'], ['setMouse', 'mouse'], ['setSwing', 'swing'], ['setTurn', 'turn'], ['setDashFx', 'dashFx']]) {
+for (const [id, key] of [['setVolume', 'volume'], ['setBgm', 'bgm'], ['setMouse', 'mouse'], ['setSwing', 'swing'], ['setTurn', 'turn'], ['setDashFx', 'dashFx'], ['setScale', 'vrScale'], ['setAutoJump', 'autoJump'], ['setVignette', 'vignette'], ['setVrDash', 'vrDash']]) {
   $(id).addEventListener('input', e => { settings[key] = key === 'turn' ? e.target.value : +e.target.value; applySettings(); });
 }
 applySettings();
@@ -87,8 +90,9 @@ if (navigator.xr) {
       await renderer.xr.setSession(session);
       game.vr = true; desk.enabled = false; hud.style.display = 'none';
       game.camera.position.set(0, 0, 0); desk.shoulder.visible = false;
+      game.setWorldScale(game.settings.vrScale || 1);
       session.addEventListener('end', () => {
-        game.vr = false; game.save();
+        game.vr = false; game.setWorldScale(1); game.save();
         desk.attachHands(); desk.shoulder.visible = true;
         vr.body.visible = false; vr.bars.visible = false; vr.bossBar.visible = false;
         menu.style.display = 'flex'; refreshStart();

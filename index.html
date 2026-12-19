@@ -89,6 +89,10 @@
     <div class="row"><span>マウス感度（PC）</span><span><input type="range" id="setMouse" min="30" max="250"> <span class="val" id="setMouseV"></span></span></div>
     <div class="row"><span>振りの感度（弱く振っても当たる）</span><select id="setSwing"><option value="2.2">ひくい</option><option value="1.6">ふつう</option><option value="1.2">たかい</option></select></div>
     <div class="row"><span>右スティックで向きを変える角度（VR）</span><select id="setTurn"><option value="30">30度ずつ</option><option value="45">45度ずつ</option><option value="60">60度ずつ</option><option value="90">90度ずつ</option><option value="smooth">なめらかに回る</option></select></div>
+    <div class="row"><span>VRでの世界の大きさ</span><select id="setScale"><option value="1">そのまま（大きい）</option><option value="1.5">少し小さく</option><option value="2">半分（おすすめ）</option></select></div>
+    <div class="row"><span>オートジャンプ（段差で自動ジャンプ）</span><select id="setAutoJump"><option value="1">ON</option><option value="0">OFF</option></select></div>
+    <div class="row"><span>移動中に視界のまわりを暗くする（VR酔い対策）</span><select id="setVignette"><option value="0">しない</option><option value="0.45">弱</option><option value="0.7">ふつう</option><option value="0.95">強</option></select></div>
+    <div class="row"><span>VRで自動ダッシュ（1秒歩くと加速）</span><select id="setVrDash"><option value="0">しない（酔いにくい）</option><option value="1">する</option></select></div>
     <div class="row"><span>ダッシュの加速エフェクト</span><select id="setDashFx"><option value="1">あり</option><option value="0">なし</option></select></div>
   </div></div>
   <div class="panel" id="helpPanel"><div class="box">
@@ -98,7 +102,7 @@
       <table>
         <tr><td>左スティック</td><td>移動（前後左右・ななめ）。1秒倒し続けるとダッシュ（止まるまで続く）</td></tr>
         <tr><td>右スティック</td><td>左右＝45度ずつ向きを変える（設定で30・60・90度、なめらかに回るも選べる）。上下を見るときは頭を動かす</td></tr>
-        <tr><td>Aボタン</td><td>ジャンプ（水中では浮く）</td></tr>
+        <tr><td>Aボタン</td><td>ジャンプ（水中では浮く）。段差はオートジャンプで登る（設定でOFFにできる）</td></tr>
         <tr><td>矢を打ち払う</td><td>飛んでくる矢を剣などで払うと、撃ってきたスケルトンへ打ち返す。盾で受けても防げる</td></tr>
         <tr><td>腕をふる</td><td>持っている道具でブロックやモブを叩く。速くふるほど強い</td></tr>
         <tr><td>腰・背中でグリップ</td><td>左腰・右腰・背中のスロットと、手に持つ物を入れ替え（3つまでセット）</td></tr>
@@ -107,7 +111,7 @@
         <tr><td>食べ物を口元でトリガー</td><td>食べる</td></tr>
         <tr><td>修練場</td><td>スタート地点のそばの石碑でトリガー → ワザを覚えてセット（最大3つ）。セットしたワザは決まった腕の動きで発動</td></tr>
         <tr><td>Yボタン</td><td>セーブ（20秒ごとに自動セーブもします）</td></tr>
-        <tr><td>バッグ画面</td><td>トリガー＝つかむ/置く、グリップ＝半分つかむ/1個置く。右側のレシピを押すとすぐ作れる</td></tr>
+        <tr><td>バッグ画面</td><td>トリガー＝つかむ/置く、グリップ＝半分つかむ/1個置く。右側のレシピを押すとすぐ作れる。ブロックをつかんだまま画面の外の地面や壁をさしてトリガーを引くと、そのまま置ける</td></tr>
       </table>
     </details>
     <details>

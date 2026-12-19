@@ -27,7 +27,7 @@ export class Drops {
       d.vel.x *= 0.9; d.vel.z *= 0.9;
       d.mesh.position.set(d.pos.x, d.pos.y + 0.15 + Math.sin(d.age * 3) * 0.05, d.pos.z);
       d.mesh.rotation.y += dt * 1.5;
-      const near = d.pos.distanceTo(body) < 1.6 || g.handPositions().some(h => h.distanceTo(d.pos) < 0.35);
+      const near = d.pos.distanceTo(body) < 1.6 * g.worldScale || g.handPositions().some(h => h.distanceTo(d.pos) < 0.35 * g.worldScale);
       if (d.age > 0.6 && near && !g.dead) {
         const left = g.inv.addStack(d.stack);
         if (left < d.stack.count) sfx.pickup();

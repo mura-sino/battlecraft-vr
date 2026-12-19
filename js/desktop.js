@@ -78,9 +78,7 @@ export class DesktopControls {
     // 腕：押している間はマウスで動かし、離すとゆっくり戻る
     if (!this.mouseL) { this.arm.x += (0 - this.arm.x) * Math.min(1, dt * 8); this.arm.y += (0 - this.arm.y) * Math.min(1, dt * 8); }
     this.shoulder.rotation.set(this.arm.y, this.arm.x, 0, 'YXZ');
-    if (!this.lastRig) this.lastRig = g.rig.position.clone();
-    const rigDelta = g.rig.position.clone().sub(this.lastRig); this.lastRig.copy(g.rig.position);
-    g.hands.right.updatePoints(g.inv.hands.right, dt, rigDelta);
+    g.hands.right.updatePoints(g.inv.hands.right, dt, g.rig);
     if (this.mouseL) g.checkSwing('right', dt);
     const yaw = g.rig.rotation.y;
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -97,7 +95,7 @@ export class DesktopControls {
     const kk = g.knockT > 0 ? 0.5 : (P.onGround ? 12 : 3);
     P.vel.x += (wish.x - P.vel.x) * Math.min(1, kk * dt);
     P.vel.z += (wish.z - P.vel.z) * Math.min(1, kk * dt);
-    if (k.Space && !g.panel) { if (P.onGround) P.vel.y = 8.2; else if (P.inWater) P.vel.y = 3; }
+    if (k.Space && !g.panel && (P.onGround || P.inWater)) g.jump();
     for (const s of ['left', 'right']) {
       const h = g.hands[s];
       h.swing = Math.max(0, h.swing - dt * 4);
