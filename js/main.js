@@ -46,19 +46,19 @@ refreshStart();
 
 // ---- 設定（このブラウザに保存） ----
 const SET_KEY = 'battlecraft-settings';
-const settings = Object.assign({ volume: 80, bgm: 60, mouse: 100, swing: 1.6, pitch: 1, dashFx: 1 }, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
+const settings = Object.assign({ volume: 80, bgm: 60, mouse: 100, swing: 1.6, turn: '45', dashFx: 1 }, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
 function applySettings() {
   setVolume(settings.volume / 100); setMusicVolume(settings.bgm / 100);
   $('setBgm').value = settings.bgm; $('setBgmV').textContent = settings.bgm;
   desk.sens = settings.mouse / 100;
-  game.settings = { swingMin: +settings.swing, pitch: !!+settings.pitch, dashFx: !!+settings.dashFx };
+  game.settings = { swingMin: +settings.swing, turn: settings.turn === 'smooth' ? 'smooth' : +settings.turn, dashFx: !!+settings.dashFx };
   $('setVolume').value = settings.volume; $('setVolumeV').textContent = settings.volume;
   $('setMouse').value = settings.mouse; $('setMouseV').textContent = (settings.mouse / 100).toFixed(1);
-  $('setSwing').value = String(settings.swing); $('setPitch').value = String(settings.pitch); $('setDashFx').value = String(settings.dashFx);
+  $('setSwing').value = String(settings.swing); $('setTurn').value = String(settings.turn); $('setDashFx').value = String(settings.dashFx);
   localStorage.setItem(SET_KEY, JSON.stringify(settings));
 }
-for (const [id, key] of [['setVolume', 'volume'], ['setBgm', 'bgm'], ['setMouse', 'mouse'], ['setSwing', 'swing'], ['setPitch', 'pitch'], ['setDashFx', 'dashFx']]) {
-  $(id).addEventListener('input', e => { settings[key] = +e.target.value; applySettings(); });
+for (const [id, key] of [['setVolume', 'volume'], ['setBgm', 'bgm'], ['setMouse', 'mouse'], ['setSwing', 'swing'], ['setTurn', 'turn'], ['setDashFx', 'dashFx']]) {
+  $(id).addEventListener('input', e => { settings[key] = key === 'turn' ? e.target.value : +e.target.value; applySettings(); });
 }
 applySettings();
 $('settingsBtn').onclick = () => { $('settingsPanel').style.display = 'flex'; };

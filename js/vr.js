@@ -13,7 +13,7 @@ const BODY = {
   back: { off: [0, -0.22, 0.2], r: 0.22 },
   bag: { off: [0, -0.58, -0.18], r: 0.15 },
 };
-const TURN_SPEED = 2.0, PITCH_SPEED = 1.5, DEAD = 0.18;
+const TURN_SPEED = 2.0, DEAD = 0.18;
 
 export class VRControls {
   constructor(game) {
@@ -134,15 +134,19 @@ export class VRControls {
       const ay = gp.axes.length >= 4 ? gp.axes[3] : gp.axes[1] || 0;
       if (side === 'left') move.set(Math.abs(ax) > DEAD ? ax : 0, Math.abs(ay) > DEAD ? ay : 0);
       else {
-        // 右スティック：左右=向き、上下=視点の上下
-        if (Math.abs(ax) > DEAD) {
+        // 右スティック：左右で向きを変える（上下の視点移動はなし。上下は頭を動かす）
+        // 設定 turn：'smooth'＝なめらかに回転、数値＝その角度ずつ回転（スナップ）
+        const turn = g.settings?.turn ?? 45;
+        const rotate = a => {
           const before = g.playerHeadPos();
-          g.rig.rotation.y -= ax * TURN_SPEED * dt; g.rig.updateMatrixWorld(true);
+          g.rig.rotation.y -= a; g.rig.updateMatrixWorld(true);
           const after = g.playerHeadPos();
           g.rig.position.x += before.x - after.x; g.rig.position.z += before.z - after.z;
-        }
-        if (Math.abs(ay) > DEAD && g.settings?.pitch !== false) g.pitch.rotation.x = THREE.MathUtils.clamp(g.pitch.rotation.x - ay * PITCH_SPEED * dt, -1.0, 1.0);
-        if (this.pressed(side, 3, gp)) g.pitch.rotation.x = 0;
+        };
+        if (turn === 'smooth') { if (Math.abs(ax) > DEAD) rotate(ax * TURN_SPEED * dt); }
+        else if (!this.snapLatch && Math.abs(ax) > 0.6) { this.snapLatch = true; rotate(Math.sign(ax) * THREE.MathUtils.degToRad(+turn)); }
+        else if (Math.abs(ax) < 0.3) this.snapLatch = false;
+        g.pitch.rotation.x = 0;
         if (gp.buttons[4]?.pressed) { // Aボタン：ジャンプ / 水中で浮く
           if (P.onGround) P.vel.y = 8.2; else if (P.inWater) P.vel.y = 3;
         }

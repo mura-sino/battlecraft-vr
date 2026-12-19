@@ -88,7 +88,7 @@
     <div class="row"><span>BGMの音量</span><span><input type="range" id="setBgm" min="0" max="100"> <span class="val" id="setBgmV"></span></span></div>
     <div class="row"><span>マウス感度（PC）</span><span><input type="range" id="setMouse" min="30" max="250"> <span class="val" id="setMouseV"></span></span></div>
     <div class="row"><span>振りの感度（弱く振っても当たる）</span><select id="setSwing"><option value="2.2">ひくい</option><option value="1.6">ふつう</option><option value="1.2">たかい</option></select></div>
-    <div class="row"><span>右スティック上下で視点を動かす（VR）</span><select id="setPitch"><option value="1">する</option><option value="0">しない（酔いにくい）</option></select></div>
+    <div class="row"><span>右スティックで向きを変える角度（VR）</span><select id="setTurn"><option value="30">30度ずつ</option><option value="45">45度ずつ</option><option value="60">60度ずつ</option><option value="90">90度ずつ</option><option value="smooth">なめらかに回る</option></select></div>
     <div class="row"><span>ダッシュの加速エフェクト</span><select id="setDashFx"><option value="1">あり</option><option value="0">なし</option></select></div>
   </div></div>
   <div class="panel" id="helpPanel"><div class="box">
@@ -97,7 +97,7 @@
       <summary>VRの操作</summary>
       <table>
         <tr><td>左スティック</td><td>移動（前後左右・ななめ）。1秒倒し続けるとダッシュ（止まるまで続く）</td></tr>
-        <tr><td>右スティック</td><td>左右＝向きを変える／上下＝視点を上下（押しこむとリセット）</td></tr>
+        <tr><td>右スティック</td><td>左右＝45度ずつ向きを変える（設定で30・60・90度、なめらかに回るも選べる）。上下を見るときは頭を動かす</td></tr>
         <tr><td>Aボタン</td><td>ジャンプ（水中では浮く）</td></tr>
         <tr><td>矢を打ち払う</td><td>飛んでくる矢を剣などで払うと、撃ってきたスケルトンへ打ち返す。盾で受けても防げる</td></tr>
         <tr><td>腕をふる</td><td>持っている道具でブロックやモブを叩く。速くふるほど強い</td></tr>
